@@ -1,0 +1,177 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: e8f9a0b1c2d34e5f8a9b0c1d2e3f4a5b
+      name: Templates/LogCollectors
+  templates:
+    - uuid: a1b2c3d4e5f6478990123456789abcde
+      template: 'Vector by HTTP'
+      name: 'Vector by HTTP'
+      description: 'Мониторинг Vector (by Datadog) через Prometheus exporter endpoint'
+      groups:
+        - name: Templates/LogCollectors
+      items:
+        - uuid: '88888888888848888888888888888888'
+          name: 'Vector: Buffer events count (Total)'
+          type: DEPENDENT
+          key: vector.buffer.events
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_buffer_events
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+          master_item:
+            key: vector.get_metrics
+        - uuid: '66666666666646668666666666666666'
+          name: 'Vector: Component errors per second (Total)'
+          type: DEPENDENT
+          key: vector.errors.rate
+          value_type: FLOAT
+          units: err/s
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_component_errors_total
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: vector.get_metrics
+          triggers:
+            - uuid: '77777777777747778777777777777777'
+              expression: 'last(/Vector by HTTP/vector.errors.rate)>0'
+              name: 'Vector: Обнаружены ошибки обработки событий'
+              priority: WARNING
+        - uuid: '44444444444444448444444444444444'
+          name: 'Vector: Received events per second (Total)'
+          type: DEPENDENT
+          key: vector.events.in.rate
+          value_type: FLOAT
+          units: eps
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_component_received_events_total
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: vector.get_metrics
+        - uuid: '55555555555545558555555555555555'
+          name: 'Vector: Sent events per second (Total)'
+          type: DEPENDENT
+          key: vector.events.out.rate
+          value_type: FLOAT
+          units: eps
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_component_sent_events_total
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: vector.get_metrics
+        - uuid: '11111111111141118111111111111111'
+          name: 'Vector: Get Prometheus metrics'
+          type: HTTP_AGENT
+          key: vector.get_metrics
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          url: '{$VECTOR.SCHEME}://{$VECTOR.HOST}:{$VECTOR.PORT}{$VECTOR.PATH}'
+          triggers:
+            - uuid: '22222222222242228222222222222222'
+              expression: 'nodata(/Vector by HTTP/vector.get_metrics,3m)=1'
+              name: 'Vector: Endpoint недоступен более 3 минут'
+              priority: HIGH
+        - uuid: '33333333333343338333333333333333'
+          name: 'Vector: Uptime (sec)'
+          type: DEPENDENT
+          key: vector.uptime
+          units: uptime
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters:
+                - vector_uptime_seconds
+                - value
+                - ''
+          master_item:
+            key: vector.get_metrics
+      tags:
+        - tag: Application
+          value: Vector
+      macros:
+        - macro: '{$VECTOR.HOST}'
+          value: '{HOST.CONN}'
+        - macro: '{$VECTOR.PATH}'
+          value: /metrics
+        - macro: '{$VECTOR.PORT}'
+          value: '9598'
+        - macro: '{$VECTOR.SCHEME}'
+          value: http
+      dashboards:
+        - uuid: e117b8ae54dc42e9befd0b16dd21af3b
+          name: Vector
+          pages:
+            - widgets:
+                - type: graph
+                  x: '1'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Vector by HTTP'
+                        name: Events
+                    - type: STRING
+                      name: reference
+                      value: ZPWSO
+                - type: graph
+                  x: '37'
+                  width: '35'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Vector by HTTP'
+                        name: Errors
+                    - type: STRING
+                      name: reference
+                      value: XGJKS
+  graphs:
+    - uuid: 1c400539f7d34a6cadf4688be3eb4a9b
+      name: Errors
+      graph_items:
+        - color: 199C0D
+          calc_fnc: ALL
+          item:
+            host: 'Vector by HTTP'
+            key: vector.errors.rate
+    - uuid: 6858a1205cc548bdba3ef122b8066614
+      name: Events
+      graph_items:
+        - color: 199C0D
+          calc_fnc: ALL
+          item:
+            host: 'Vector by HTTP'
+            key: vector.buffer.events
+        - sortorder: '1'
+          color: F63100
+          calc_fnc: ALL
+          item:
+            host: 'Vector by HTTP'
+            key: vector.events.in.rate
+        - sortorder: '2'
+          color: 2774A4
+          calc_fnc: ALL
+          item:
+            host: 'Vector by HTTP'
+            key: vector.events.out.rate

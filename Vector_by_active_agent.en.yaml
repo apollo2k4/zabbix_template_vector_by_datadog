@@ -1,0 +1,177 @@
+zabbix_export:
+  version: '8.0'
+  template_groups:
+    - uuid: e8f9a0b1c2d34e5f8a9b0c1d2e3f4a5b
+      name: Templates/LogCollectors
+  templates:
+    - uuid: b2c3d4e5f6a748909123456789abcdef
+      template: 'Vector by Zabbix agent'
+      name: 'Vector by Zabbix agent'
+      description: 'Мониторинг Vector (by Datadog) через Zabbix Agent (web.page.get)'
+      groups:
+        - name: Templates/LogCollectors
+      items:
+        - uuid: '88888888888848888888888888888889'
+          name: 'Vector: Buffer events count (Total)'
+          type: DEPENDENT
+          key: vector.buffer.events
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_buffer_events
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+          master_item:
+            key: 'web.page.get[{$VECTOR.HOST},{$VECTOR.PATH},{$VECTOR.PORT}]'
+        - uuid: '66666666666646668666666666666667'
+          name: 'Vector: Component errors per second (Total)'
+          type: DEPENDENT
+          key: vector.errors.rate
+          value_type: FLOAT
+          units: err/s
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_component_errors_total
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'web.page.get[{$VECTOR.HOST},{$VECTOR.PATH},{$VECTOR.PORT}]'
+          triggers:
+            - uuid: '77777777777747778777777777777778'
+              expression: 'last(/Vector by Zabbix agent/vector.errors.rate)>0'
+              name: 'Vector: Event processing errors detected'
+              priority: WARNING
+        - uuid: '44444444444444448444444444444445'
+          name: 'Vector: Received events per second (Total)'
+          type: DEPENDENT
+          key: vector.events.in.rate
+          value_type: FLOAT
+          units: eps
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_component_received_events_total
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'web.page.get[{$VECTOR.HOST},{$VECTOR.PATH},{$VECTOR.PORT}]'
+        - uuid: '55555555555545558555555555555556'
+          name: 'Vector: Sent events per second (Total)'
+          type: DEPENDENT
+          key: vector.events.out.rate
+          value_type: FLOAT
+          units: eps
+          preprocessing:
+            - type: PROMETHEUS_TO_JSON
+              parameters:
+                - vector_component_sent_events_total
+            - type: JSONPATH
+              parameters:
+                - '$[*].value.sum()'
+            - type: CHANGE_PER_SECOND
+          master_item:
+            key: 'web.page.get[{$VECTOR.HOST},{$VECTOR.PATH},{$VECTOR.PORT}]'
+        - uuid: '33333333333343338333333333333334'
+          name: 'Vector: Uptime (sec)'
+          type: DEPENDENT
+          key: vector.uptime
+          units: uptime
+          preprocessing:
+            - type: PROMETHEUS_PATTERN
+              parameters:
+                - vector_uptime_seconds
+                - value
+                - ''
+          master_item:
+            key: 'web.page.get[{$VECTOR.HOST},{$VECTOR.PATH},{$VECTOR.PORT}]'
+        - uuid: '11111111111141118111111111111112'
+          name: 'Vector: Get Prometheus metrics'
+          key: 'web.page.get[{$VECTOR.HOST},{$VECTOR.PATH},{$VECTOR.PORT}]'
+          delay: 30s
+          history: '0'
+          value_type: TEXT
+          preprocessing:
+            - type: REGEX
+              parameters:
+                - '(?s)\r?\n\r?\n(.*)'
+                - \1
+          triggers:
+            - uuid: '22222222222242228222222222222223'
+              expression: 'nodata(/Vector by Zabbix agent/web.page.get[{$VECTOR.HOST},{$VECTOR.PATH},{$VECTOR.PORT}],3m)=1'
+              name: 'Vector: Endpoint unavailable for over 3m'
+              priority: HIGH
+      tags:
+        - tag: Application
+          value: Vector
+      macros:
+        - macro: '{$VECTOR.HOST}'
+          value: 127.0.0.1
+        - macro: '{$VECTOR.PATH}'
+          value: /metrics
+        - macro: '{$VECTOR.PORT}'
+          value: '9598'
+      dashboards:
+        - uuid: fc32ff8807ee48cda0639243ff5a9ebb
+          name: Vector
+          pages:
+            - widgets:
+                - type: graph
+                  width: '38'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Vector by Zabbix agent'
+                        name: Events
+                    - type: STRING
+                      name: reference
+                      value: BTCOO
+                - type: graph
+                  x: '38'
+                  width: '34'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'Vector by Zabbix agent'
+                        name: Errors
+                    - type: STRING
+                      name: reference
+                      value: VSAKH
+  graphs:
+    - uuid: d4f5bbf15ee94b7d9c63187da8f97a58
+      name: Errors
+      graph_items:
+        - color: 199C0D
+          calc_fnc: ALL
+          item:
+            host: 'Vector by Zabbix agent'
+            key: vector.errors.rate
+    - uuid: 0402340c71e6406a8dc49e37cccaa77d
+      name: Events
+      graph_items:
+        - color: 199C0D
+          calc_fnc: ALL
+          item:
+            host: 'Vector by Zabbix agent'
+            key: vector.buffer.events
+        - sortorder: '1'
+          color: F63100
+          calc_fnc: ALL
+          item:
+            host: 'Vector by Zabbix agent'
+            key: vector.events.in.rate
+        - sortorder: '2'
+          color: 2774A4
+          calc_fnc: ALL
+          item:
+            host: 'Vector by Zabbix agent'
+            key: vector.events.out.rate
